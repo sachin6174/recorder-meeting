@@ -33,9 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if currentState.isBusy {
+        // Ask the engine directly: currentState is updated asynchronously and can lag.
+        if engine.state.isBusy {
             Task {
-                await self.engine.stop()
+                await self.engine.stopForTermination()
                 NSApp.reply(toApplicationShouldTerminate: true)
             }
             return .terminateLater

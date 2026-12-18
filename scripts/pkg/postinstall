@@ -1,0 +1,15 @@
+#!/bin/sh
+# Creates the shared recordings folder, which only root can create, and gives it
+# to the user who ran the installer. The app falls back to
+# ~/Library/Application Support/screensessions if it cannot write here.
+FOLDER="/Library/Application Support/screensessions"
+CONSOLE_USER=$(/usr/bin/stat -f%Su /dev/console 2>/dev/null || true)
+
+if test ! -d "$FOLDER"; then
+    /bin/mkdir -p "$FOLDER"
+    if test -n "$CONSOLE_USER" && test "$CONSOLE_USER" != root; then
+        /usr/sbin/chown "$CONSOLE_USER":staff "$FOLDER"
+    fi
+    /bin/chmod 0750 "$FOLDER"
+fi
+exit 0

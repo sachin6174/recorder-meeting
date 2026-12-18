@@ -26,6 +26,18 @@ struct RecordingHelpersTests {
         #expect(RecordingHelpers.fileName(date: date, calendar: calendar) == "screensession-1970-01-01_00-00-00.mp4")
     }
 
+    @Test func screenshotFolderSitsNextToVideoAndMatchesItsName() {
+        let video = URL(fileURLWithPath: "/Library/Application Support/screensessions/screensession-1970-01-01_00-00-00.mp4")
+        let folder = RecordingHelpers.screenshotFolderURL(forVideo: video)
+        #expect(folder.path == "/Library/Application Support/screensessions/screensession-1970-01-01_00-00-00-screenshots")
+    }
+
+    @Test func screenshotFileNamesFollowElapsedTime() {
+        #expect(RecordingHelpers.screenshotFileName(elapsedSeconds: 0) == "screenshot-00-00-00.jpg")
+        #expect(RecordingHelpers.screenshotFileName(elapsedSeconds: 90) == "screenshot-00-01-30.jpg")
+        #expect(RecordingHelpers.screenshotFileName(elapsedSeconds: 3_670) == "screenshot-01-01-10.jpg")
+    }
+
     @Test func compressionProfileTargetsSmallMeetingFiles() {
         let fiveMinutes = RecordingCompressionProfile.estimatedFileSizeMegabytes(seconds: 5 * 60)
         let oneHour = RecordingCompressionProfile.estimatedFileSizeMegabytes(seconds: 60 * 60)

@@ -37,7 +37,13 @@ Do not record anyone without their knowledge and permission.
 
 ## First-time installation
 
-The current release is already installed at:
+1. Open the [Releases page](https://github.com/sachin6174/recorder-meeting/releases) and download the newest `.pkg` (recommended) or `.dmg`.
+2. **PKG:** double-click it and follow the installer. It installs the app in `/Applications` and creates `/Library/Application Support/screensessions` for your recordings.
+3. **DMG:** double-click it and drag **Recorder Weather Recorder** onto **Applications**.
+
+Both are signed and notarized by Apple, so macOS opens them without a security warning.
+
+The app is installed at:
 
 ```text
 /Applications/Recorder Weather Recorder.app
@@ -49,7 +55,7 @@ To rebuild and reinstall it after making source-code changes:
 2. Change to the project folder:
 
    ```sh
-   cd "/Users/sachinkumar/Desktop/recorder-meeting"
+   cd "/Users/sachinkumar/Desktop/apps-github/recorder-meeting"
    ```
 
 3. Run the installation script:
@@ -172,7 +178,7 @@ The recorder first attempts to save recordings in:
 /Library/Application Support/screensessions
 ```
 
-If macOS does not permit writing there, it automatically uses the current user's folder:
+That folder is created by the PKG installer. Only an administrator can create it, so after a DMG install, or if the folder belongs to another user, the app automatically uses the current user's folder:
 
 ```text
 ~/Library/Application Support/screensessions
@@ -203,6 +209,15 @@ screensession-2026-08-26_13-07-53.mp4
 ```
 
 The date and time in the filename identify when the recording started.
+
+Next to each video, the recorder also creates a screenshots folder with the same name. It holds one JPEG taken at the start of the recording and then one every 10 seconds, named by the time into the recording:
+
+```text
+screensession-2026-08-26_13-07-53-screenshots/
+  screenshot-00-00-00.jpg
+  screenshot-00-00-10.jpg
+  screenshot-00-00-20.jpg
+```
 
 ## Play and verify a recording
 
@@ -239,7 +254,9 @@ Very old computers, browsers, Windows players, or editing applications may not s
 2. Click the cloud icon in the menu bar.
 3. Click **Quit**.
 
-If you attempt to quit while recording, allow the application to stop and finalize the recording before it closes.
+If you quit while recording, the application stops and finalizes the recording first, and closes once the file is saved.
+
+If macOS ends the capture on its own, for example when a display is unplugged or sharing is stopped from the menu bar, the recording made up to that point is saved and the icon returns to normal.
 
 ## Troubleshooting
 

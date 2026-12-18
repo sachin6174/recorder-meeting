@@ -14,14 +14,26 @@ A native, consent-first menu-bar app for recording interview practice and interv
 
 The compression profile is optimized for interviews, calls, shared documents, and mostly static screen content. HEVC playback is supported by current Apple platforms and modern players; very old devices or software may require conversion to H.264, which produces a larger file at equivalent quality.
 
-Recordings are saved in `/Library/Application Support/screensessions`.
+Recordings are saved in `/Library/Application Support/screensessions` when that folder exists and is writable (the PKG installer creates it for you). Otherwise they go to `~/Library/Application Support/screensessions`.
+
+While recording, a JPEG screenshot is also saved every 10 seconds (starting at 0:00) into a folder next to the video named after it, for example `screensession-2026-08-26_13-07-53-screenshots/screenshot-00-00-10.jpg`.
+
+## Install
+
+Download the latest release from the [Releases page](https://github.com/sachin6174/recorder-meeting/releases). Both files are signed with Developer ID and notarized by Apple; macOS 15 or later, Apple silicon or Intel.
+
+- **PKG (recommended):** open `Recorder-Weather-Recorder-<version>.pkg` and follow the installer. It installs the app in `/Applications` and creates the shared recordings folder.
+- **DMG:** open `Recorder-Weather-Recorder-<version>.dmg` and drag the app to **Applications**. Recordings then go to `~/Library/Application Support/screensessions`.
+
+Then open the app from Applications, look for the cloud icon in the menu bar, and grant the two permissions below the first time you start a recording.
 
 ## Controls
 
-- Press **Option–Command–R** anywhere to start or stop.
-- Starting always shows a consent confirmation.
-- While recording, the menu-bar icon is red and a persistent **RECORDING** timer is visible.
+- Press **Option–Command–R** anywhere, or choose **Toggle** from the menu-bar menu, to start or stop.
+- While recording, the menu-bar icon turns into a red cloud with a bolt.
 - The app plays a sound when recording starts and stops.
+- If you quit while recording, the app finishes saving the file before it closes.
+- If macOS ends the capture on its own (for example a display is unplugged), the recording made so far is kept.
 
 ## Build and run
 
@@ -56,9 +68,17 @@ If permission is genuinely missing when you try to start, the app opens its perm
 
 The build script uses a stable Apple code-signing identity so rebuilding does not change the app's identity and invalidate an existing permission grant. It deliberately refuses ad-hoc signing. If macOS asks, quit and reopen the app after changing Screen Recording permission. Privacy controls cannot be bypassed or approved programmatically.
 
+## Make a release
+
+```sh
+./scripts/release.sh
+```
+
+This runs the tests, builds a universal app, signs it with Developer ID and the hardened runtime, notarizes and staples the app, then builds, notarizes and staples `release/Recorder-Weather-Recorder-<version>.dmg` and `.pkg`. It needs the Developer ID Application and Developer ID Installer certificates in the keychain and a notarytool keychain profile named `recorder-notary` (see the top of the script).
+
 ## Start at login
 
-Choose **Start at Login** from the menu-bar menu. The app has no Dock icon and continues to run as a menu-bar app.
+Add the app in **System Settings → General → Login Items**. The app has no Dock icon and runs as a menu-bar app.
 
 ## Recording responsibility
 

@@ -35,6 +35,7 @@ final class RecordingEngine: NSObject, SCStreamDelegate, SCStreamOutput, @unchec
     private var isWriterStarted = false
     private let writerQueue = DispatchQueue(label: "com.sachinkumar.InterviewRecorder.writerQueue")
     private var startWatchdog: Task<Void, Never>?
+    private var screenshotCapturer: PeriodicScreenshotCapturer?
 
     func start() async {
         guard !state.isBusy else { return }
@@ -148,6 +149,11 @@ final class RecordingEngine: NSObject, SCStreamDelegate, SCStreamOutput, @unchec
             self.micWriterInput = micInput
             self.isWriterStarted = false
             self.activeURL = outputURL
+            self.screenshotCapturer = PeriodicScreenshotCapturer(
+                filter: filter,
+                displaySize: CGSize(width: display.width, height: display.height),
+                folderURL: RecordingHelpers.screenshotFolderURL(forVideo: outputURL)
+            )
 
             let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
             try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: writerQueue)
@@ -168,19 +174,45 @@ final class RecordingEngine: NSObject, SCStreamDelegate, SCStreamOutput, @unchec
     func stop() async {
         guard case let .recording(url) = state, let stream else { return }
         state = .stopping(url)
+        screenshotCapturer?.stop()
+        screenshotCapturer = nil
 
+        DiagnosticLog.write("Stop requested")
+        var stopError: Error?
         do {
-            DiagnosticLog.write("Stop requested")
             try await stream.stopCapture()
-            self.stream = nil
             DiagnosticLog.write("SCStream stopCapture returned successfully")
-            await finishWriter()
-            state = .idle
         } catch {
+            // Still finalize the file below: whatever was written stays playable.
             DiagnosticLog.write("Stop failed: \(error.localizedDescription)")
-            cleanup(removeIncompleteFile: false)
-            state = .failed("Could not stop cleanly: \(error.localizedDescription)")
+            stopError = error
         }
+        self.stream = nil
+        await finishWriter()
+        cleanup(removeIncompleteFile: false)
+
+        if let stopError {
+            state = .failed("Could not stop cleanly: \(stopError.localizedDescription)")
+        } else {
+            state = .idle
+        }
+    }
+
+    /// Ends any recording in progress and waits until its file is finalized, so
+    /// quitting never cuts off a video that is still starting or being written.
+    func stopForTermination() async {
+        // Up to about 15 seconds, enough for a start to settle and a file to finalize.
+        for _ in 0..<150 {
+            switch state {
+            case .recording:
+                await stop()
+            case .starting, .stopping:
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            case .idle, .failed:
+                return
+            }
+        }
+        DiagnosticLog.write("Gave up waiting for the recording to finish before quitting")
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of outputType: SCStreamOutputType) {
@@ -194,7 +226,13 @@ final class RecordingEngine: NSObject, SCStreamDelegate, SCStreamOutput, @unchec
                 let pts = sampleBuffer.presentationTimeStamp
                 guard pts.isValid && !pts.isIndefinite else { return }
 
-                writer.startWriting()
+                guard writer.startWriting() else {
+                    let reason = writer.error?.localizedDescription ?? "unknown error"
+                    DiagnosticLog.write("AVAssetWriter could not start writing: \(reason)")
+                    self.assetWriter = nil
+                    Task { await self.abortStart(reason: "The recording file could not be written: \(reason)") }
+                    return
+                }
                 writer.startSession(atSourceTime: pts)
                 self.isWriterStarted = true
                 self.startWatchdog?.cancel()
@@ -202,9 +240,9 @@ final class RecordingEngine: NSObject, SCStreamDelegate, SCStreamOutput, @unchec
 
                 DiagnosticLog.write("AVAssetWriter started session at source time \(pts.seconds)s")
                 DispatchQueue.main.async { [weak self] in
-                    if let url = self?.activeURL {
-                        self?.state = .recording(url)
-                    }
+                    guard let self, case .starting = self.state, let url = self.activeURL else { return }
+                    self.state = .recording(url)
+                    self.screenshotCapturer?.start()
                 }
             }
 
@@ -230,10 +268,31 @@ final class RecordingEngine: NSObject, SCStreamDelegate, SCStreamOutput, @unchec
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        guard case .recording = state else { return }
         DiagnosticLog.write("Capture stream stopped with error: \(error.localizedDescription)")
+        Task { await self.handleUnexpectedStop(error) }
+    }
+
+    /// The system ended capture (display unplugged, sharing stopped from the menu
+    /// bar, and so on). Finalize the file so the recording made so far is kept.
+    private func handleUnexpectedStop(_ error: Error) async {
+        guard case let .recording(url) = state else { return }
+        state = .stopping(url)
+        screenshotCapturer?.stop()
+        screenshotCapturer = nil
+        stream = nil
+        await finishWriter()
+        cleanup(removeIncompleteFile: false)
+        DiagnosticLog.write("Recording kept after capture stopped: \(url.path)")
+        state = .failed("Screen capture stopped: \(error.localizedDescription). The recording so far was saved.")
+    }
+
+    private func abortStart(reason: String) async {
+        guard case .starting = state else { return }
+        if let stream {
+            try? await stream.stopCapture()
+        }
         cleanup(removeIncompleteFile: true)
-        state = .failed("Screen capture stopped: \(error.localizedDescription)")
+        state = .failed(reason)
     }
 
     private func finishWriter() async {
@@ -250,7 +309,13 @@ final class RecordingEngine: NSObject, SCStreamDelegate, SCStreamOutput, @unchec
 
                 if writer.status == .writing {
                     writer.finishWriting {
-                        DiagnosticLog.write("AVAssetWriter finished writing")
+                        if writer.status == .completed {
+                            DiagnosticLog.write("AVAssetWriter finished writing")
+                        } else {
+                            DiagnosticLog.write(
+                                "AVAssetWriter failed to finalize: \(writer.error?.localizedDescription ?? "unknown error")"
+                            )
+                        }
                         self.assetWriter = nil
                         self.videoWriterInput = nil
                         self.audioWriterInput = nil
@@ -292,6 +357,10 @@ final class RecordingEngine: NSObject, SCStreamDelegate, SCStreamOutput, @unchec
         let rootFolder = URL(fileURLWithPath: "/Library/Application Support/screensessions", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: rootFolder, withIntermediateDirectories: true)
+            // The folder can exist but belong to another user; only use it if we can write there.
+            guard FileManager.default.isWritableFile(atPath: rootFolder.path) else {
+                throw CocoaError(.fileWriteNoPermission)
+            }
             return rootFolder.appendingPathComponent(RecordingHelpers.fileName())
         } catch {
             let userAppSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -305,6 +374,8 @@ final class RecordingEngine: NSObject, SCStreamDelegate, SCStreamOutput, @unchec
     private func cleanup(removeIncompleteFile: Bool) {
         startWatchdog?.cancel()
         startWatchdog = nil
+        screenshotCapturer?.stop()
+        screenshotCapturer = nil
         let url = activeURL
         stream = nil
         assetWriter = nil

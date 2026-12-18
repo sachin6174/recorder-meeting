@@ -72,6 +72,22 @@ enum RecordingHelpers {
         return "screensession-\(formatter.string(from: date)).mp4"
     }
 
+    /// The folder that holds a recording's periodic screenshots, created next
+    /// to the video and named after it.
+    static func screenshotFolderURL(forVideo videoURL: URL) -> URL {
+        let baseName = videoURL.deletingPathExtension().lastPathComponent
+        return videoURL.deletingLastPathComponent()
+            .appendingPathComponent("\(baseName)-screenshots", isDirectory: true)
+    }
+
+    /// Names a screenshot by its position in the recording, such as
+    /// `screenshot-00-01-30.jpg` for one taken 90 seconds in.
+    static func screenshotFileName(elapsedSeconds: TimeInterval) -> String {
+        let whole = max(0, Int(elapsedSeconds))
+        let stamp = String(format: "%02d-%02d-%02d", whole / 3_600, (whole % 3_600) / 60, whole % 60)
+        return "screenshot-\(stamp).jpg"
+    }
+
     static func elapsedText(seconds: TimeInterval) -> String {
         let whole = max(0, Int(seconds))
         let hours = whole / 3_600
