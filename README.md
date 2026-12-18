@@ -1,6 +1,14 @@
-# Recorder Weather Recorder for macOS
+# Recorder Weather Recorder
 
-A native, consent-first menu-bar app for recording interview practice and interviews when every participant has explicitly agreed.
+A consent-first menu-bar app for recording interview practice and interviews when every participant has explicitly agreed.
+
+| Platform | Download | Source |
+| --- | --- | --- |
+| macOS 15+ (Apple silicon and Intel) | `.pkg` or `.dmg`, signed and notarized | Native Swift app, this folder |
+| Windows 10/11 (x64) | `-win-x64.exe` installer | [`cross-platform/`](cross-platform/README.md) |
+| Linux x64 | `.deb` or `.AppImage` | [`cross-platform/`](cross-platform/README.md) |
+
+All downloads are on the [Releases page](https://github.com/sachin6174/recorder-meeting/releases). The rest of this page describes the macOS app; see [cross-platform/README.md](cross-platform/README.md) for Windows and Linux.
 
 ## What it records
 

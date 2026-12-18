@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Installer resources (the root .gitignore ignores build/ folders)
+!build/

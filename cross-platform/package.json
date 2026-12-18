@@ -1,0 +1,68 @@
+{
+  "name": "recorder-weather-recorder",
+  "productName": "Recorder Weather Recorder",
+  "version": "1.2.0",
+  "description": "Consent-first tray app that records the screen, system audio and microphone, with a screenshot every 10 seconds.",
+  "main": "src/main.js",
+  "homepage": "https://github.com/sachin6174/recorder-meeting",
+  "author": {
+    "name": "Sachin Kumar",
+    "email": "sachin6174@users.noreply.github.com"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "self-test": "electron . --self-test=6",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist:linux": "electron-builder --linux --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.sachinkumar.InterviewRecorder",
+    "productName": "Recorder Weather Recorder",
+    "artifactName": "Recorder-Weather-Recorder-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Recorder Weather Recorder"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "AudioVideo",
+      "executableName": "recorder-weather-recorder",
+      "maintainer": "Sachin Kumar <sachin6174@users.noreply.github.com>",
+      "synopsis": "Screen, audio and microphone recorder with periodic screenshots"
+    },
+    "deb": {
+      "depends": [
+        "libnotify4",
+        "libxtst6",
+        "libnss3",
+        "libasound2 | libasound2t64"
+      ]
+    }
+  }
+}
